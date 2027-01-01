@@ -160,6 +160,21 @@ After calculating the loss, `FeedbackAnalyzer` measures whether the round was ov
 - Every update is saved immediately to **SQLite** and **`logs/improvement_log.json`** (before config, after config, exact deltas, and plain-English reason).
 - During **`--mode evaluate`**, the optimizer is **completely disabled** — the learned config stays frozen and overlapping training dates are blocked.
 
+### What I Implemented for Optimization
+
+Instead of manually tweaking prompts after each round, I built a **feedback-driven adaptive optimization loop**:
+
+1. **Mathematical objective:** Asymmetric loss penalizing puzzles that are too easy or too hard, targeting **5–6 solved words out of 8** per persona.
+2. **Balanced persona performance:** Variance penalty prevents improving the average score at the expense of one struggling persona.
+3. **Automatic parameter tuning:** After every training round, `StrategyOptimizer` adjusts: overall difficulty, clue complexity & directness, answer familiarity, news relevance threshold, topic weights, word-length bounds, and max words per topic.
+4. **Bounded updates:** All parameter steps are clamped within predefined limits to prevent instability.
+5. **Persistent learning:** Every round's scores, loss, parameter diffs, and reasons are stored in **SQLite** and **`logs/improvement_log.json`**.
+6. **Evaluation isolation:** Learned config is frozen during final evaluation so unseen test data never influences optimization.
+
+**Key engineering separation:** Creator generates → Players evaluate → Evaluator scores loss → Optimizer updates Creator config — modular, measurable, and fully automatic with zero prompt edits between rounds.
+
+> *"I implemented a feedback-driven optimization loop using an asymmetric loss function. Instead of maximizing the average number of solved words, I targeted 5–6 solved words per persona and introduced a variance penalty to maintain balanced difficulty. After each training round, my `StrategyOptimizer` analyzes persona-level performance and applies bounded updates to parameters such as clue complexity, answer familiarity, topic weights, and overall difficulty. Every change is persisted with its reason, making the learning process traceable. I also implemented evaluation-mode protection so the system cannot modify its learned configuration using unseen evaluation data."*
+
 ---
 
 ## 7. Real Bugs Diagnosed & Fixed
