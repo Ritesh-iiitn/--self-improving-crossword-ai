@@ -74,10 +74,17 @@ class Database:
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(self.db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         try:
+            # Guard against the DB file being deleted/recreated while a server is running.
+            has_schema = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='training_rounds'"
+            ).fetchone()
+            if has_schema is None:
+                conn.executescript(SCHEMA_SQL)
             yield conn
             conn.commit()
         except Exception:

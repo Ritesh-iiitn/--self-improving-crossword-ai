@@ -10,6 +10,7 @@ BACKEND_PID=$!
 
 cleanup() {
   echo "Stopping servers..."
+  pkill -P "$BACKEND_PID" 2>/dev/null || true
   kill "$BACKEND_PID" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
