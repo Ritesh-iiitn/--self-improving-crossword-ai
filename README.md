@@ -277,7 +277,20 @@ Keys live exclusively in `.env` (gitignored). Never expose API keys in frontend 
 
 ---
 
-## 8. Self-Improvement & Optimization Logic
+## 8. Optimization Engineering — What I Built & Why
+
+Rather than relying on basic hardcoded `if/else` rules or manually editing prompts between rounds, I engineered **five coordinated optimization layers** across the pipeline:
+
+```mermaid
+flowchart TB
+    O1["1. Answer Selection Optimization<br/>Relevance + Familiarity + Crossing Fit + Persona Balance"] --> O2["2. Grid Quality Optimization<br/>Multi-candidate Backtracking + NetworkX Compactness"]
+    O2 --> O3["3. Clue Quality Optimization<br/>3 Drafts/Word + Leakage Gate + Difficulty Alignment"]
+    O3 --> O4["4. Difficulty & Fairness Optimization<br/>Asymmetric Band Loss (5-6) + Variance Penalty"]
+    O4 -->|"Bounded updates saved<br/>to SQLite & JSON"| O1
+    O5["5. Systems & Cost Optimization<br/>Coalesced GDELT Query + Disk Cache + Selective LLM Calls"] -.-> O1
+```
+
+### A. Multi-Objective Difficulty & Fairness Optimization (`app/evaluation/`, `app/learning/`)
 
 Target performance: **5 to 6 solved words out of 8** for every persona.
 
@@ -306,15 +319,50 @@ Total Loss = (sports_penalty + entertainment_penalty + current_affairs_penalty)
              + (0.25 * variance)
 ```
 
-Example from real **Round 4** (`sports=6, entertainment=6, current_affairs=7`):
-- Penalties: `0.00 + 0.00 + 1.00 = 1.00`
-- Variance penalty: `0.25 * 0.222 = 0.056`
-- **Total Loss = `1.056`**
+- **Asymmetric penalty (`1.25` vs `1.0`):** Penalizes frustrating, overly hard puzzles harder than slightly easy ones.
+- **Variance term (`0.25`):** Stops the optimizer from gaming the average (e.g. `8/8` for one persona and `2/8` for another).
+- **Bounded parameter updates:** Every change is clamped and scaled by `learning_rate = 0.18` (which decays `×0.85` once all three personas hit `[5, 6]`), preventing unstable oscillation.
 
-Why this matters:
-- **Asymmetric penalty (`1.25` vs `1.0`)** guards harder against frustrating give-ups than slightly easy puzzles.
-- **Variance penalty (`0.25`)** balances all three personas instead of letting one score `8/8` while another stalls at `2/8`.
-- **Bounded updates** smoothly adjust `overall_difficulty`, `clue_complexity`, `answer_familiarity`, `clue_hint_directness`, `news_relevance_threshold`, per-topic weights, word-length preferences, `cross_persona_balance_weight`, and `max_words_per_topic` (decaying learning rate once all personas hit `5–6`).
+**Exact parameter evolution observed across the 5-round recorded run (`training-summary.json`):**
+
+| Parameter | Round 1 Start | After Round 4 (`6,6,7`) | After Round 5 (`3,5,4`) | What It Controls |
+|---|---:|---:|---:|---|
+| `overall_difficulty` | `0.520` | `0.771` | `0.721` | Global clue & word difficulty target |
+| `clue_complexity` | `0.500` | `0.705` | `0.665` | Indirectness / phrasing complexity |
+| `answer_familiarity` | `0.600` | `0.418` | `0.454` | Target word recognizability |
+| `clue_hint_directness` | `0.550` | `0.322` | `0.367` | Directness of generated hints |
+| `news_relevance_threshold` | `0.350` | `0.236` | `0.259` | Minimum headline/article relevance |
+| `cross_persona_balance_weight` | `0.650` | `0.650` | `0.730` | Weight on weakest persona accessibility |
+| `topic_weights.sports` | `1.000` | `0.580` | `0.740` | Boosts/relaxes Sports selection |
+| `topic_weights.entertainment` | `1.000` | `0.580` | `0.580` | Boosts/relaxes Entertainment selection |
+| `topic_weights.current_affairs` | `1.100` | `0.610` | `0.690` | Boosts/relaxes Politics/Business/Tech |
+| `preferred_word_length_max` | `7` | `8` | `7` | Preferred upper word length |
+
+*(Notice how Round 5 automatically reversed direction after `sports=3, current_affairs=4` — zero manual edits.)*
+
+### B. Persona-Aware Answer Selection Optimization (`app/news/answer_extractor.py`, `app/agents/creator_agent.py`)
+- Ranks every 3–9 letter candidate using a weighted multi-factor score:
+  `0.24 news_relevance + 0.22 familiarity_alignment + 0.18 length_fit + 0.18 placement_feasibility + 0.18 cross_persona_balance`, scaled by the topic weight.
+- Estimates accessibility per persona using their *exact* news-access profile (`full article` vs `headline only`).
+- Applies duplicate-article penalties and `max_words_per_topic` caps so puzzles stay diverse across categories and never rely on one headline.
+
+### C. Clue Quality Optimization (`app/agents/creator_agent.py`)
+- Drafts **3 distinct candidate clues** per answer (`direct`, `balanced`, `cryptic_light`) instead of taking the first LLM output.
+- Runs strict deterministic **answer-leakage rejection** (strips all non-letters to match `check_puzzle.py`, plus blocks 5+ char root-stem leaks on long words).
+- Scores valid clues on: factual grounding (`0.24`), difficulty alignment (`0.24`), news relevance (`0.20`), ambiguity (`0.16`), and readability (`0.16`) — plus optional LLM semantic evaluation.
+
+### D. Crossword Grid Quality Optimization (`app/crossword/grid_generator.py`, `backtracking.py`)
+- **Hard constraints always beat quality score:** any grid failing 9×9 dimensions, 8 unique words, adjacent-run prevention, numbering, or single-component NetworkX connectivity is discarded immediately.
+- Generates **multiple valid candidate layouts** (with 1–2 word backup-pool fallback for tough letter sets) and selects the highest score across: intersections (`0.34`), NetworkX compactness/diameter/cycles (`0.26`), spatial balance (`0.24`), and Across/Down symmetry (`0.16`).
+
+### E. Systems, Latency & Cost Optimization
+- **Coalesced GDELT query:** Replaced 5 rapid category calls (which triggered HTTP `429` throttling) with **1 combined query** + **60s cooldown fallback** to date-bounded Google News RSS.
+- **Disk news caching:** Stores real fetched articles in `data/news_cache/YYYY-MM-DD.json` so retries and replays never re-hit external APIs.
+- **Selective LLM classification:** Uses fast weighted keyword classification first and calls the LLM *only* for ambiguous articles (`confidence < 0.52`), cutting API cost and latency.
+- **Atomic crash-safe logging:** Writes `logs/improvement_log.json` via temp file + `fsync` + `os.replace` after every training round.
+- **Read-only evaluation freeze:** Disables the optimizer node in `--mode evaluate` and rejects overlapping training dates to prevent data leakage.
+
+> **30-Second Interview Summary:** *"I didn't just plug an LLM into a loop. I separated optimization into five measurable layers: multi-factor word selection, multi-candidate backtracking grid scoring with NetworkX, 3-draft clue scoring with strict leakage checks, a bounded asymmetric target-band loss (`5–6` solved + variance penalty) that tunes 10+ parameters automatically between rounds, and systems optimizations like coalesced GDELT fetching, caching, and selective LLM calls. Every decision is versioned in SQLite and logged atomically in `logs/improvement_log.json`, with the config strictly frozen during unseen-date evaluation."*
 
 See [docs/ASSIGNMENT_EXPLANATION.md](docs/ASSIGNMENT_EXPLANATION.md#6-learning-mechanism-how-the-creator-improves-automatically) for the full penalty lookup table and worked examples.
 
