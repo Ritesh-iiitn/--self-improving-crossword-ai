@@ -364,8 +364,6 @@ Total Loss = (sports_penalty + entertainment_penalty + current_affairs_penalty)
 
 > **30-Second Interview Summary:** *"I didn't just plug an LLM into a loop. I separated optimization into five measurable layers: multi-factor word selection, multi-candidate backtracking grid scoring with NetworkX, 3-draft clue scoring with strict leakage checks, a bounded asymmetric target-band loss (`5–6` solved + variance penalty) that tunes 10+ parameters automatically between rounds, and systems optimizations like coalesced GDELT fetching, caching, and selective LLM calls. Every decision is versioned in SQLite and logged atomically in `logs/improvement_log.json`, with the config strictly frozen during unseen-date evaluation."*
 
-See [docs/ASSIGNMENT_EXPLANATION.md](docs/ASSIGNMENT_EXPLANATION.md#6-learning-mechanism-how-the-creator-improves-automatically) for the full penalty lookup table and worked examples.
-
 ---
 
 ## 9. Verified Results (Latest Recorded Run)
@@ -435,8 +433,6 @@ dubdub/
 │   ├── schemas/         # Pydantic v2 models matching sample_puzzle.json
 │   └── storage/         # SQLite Database (auto-schema guard), repository, JSON exporter
 ├── frontend/            # Next.js 16 + TypeScript + Tailwind v4 + React Flow + Recharts UI
-├── docs/
-│   └── ASSIGNMENT_EXPLANATION.md   # One-page interviewer-ready architecture & design summary
 ├── logs/
 │   ├── experiment.jsonl            # Structured JSONL runtime logs
 │   └── improvement_log.json        # Atomic 5-round training improvement history
@@ -458,4 +454,3 @@ dubdub/
 - **Why spanning-tree backtracking?** Standard single-variable MRV backtracking failed on `sample_puzzle.json`'s own 8 words because legal placements *grow* as bridging words enter the grid. Branching over `(word, placement)` pairs touching the current component with a visited-state set fixes completeness cleanly.
 - **Why Groq alongside Gemini?** Adding Groq (`openai/gpt-oss-120b`) behind `BaseLLMProvider` gave fast structured JSON inference with zero changes to agent or orchestration code, while keeping Gemini and deterministic heuristic fallback swappable via `.env`.
 - **Offline vs. live transparency:** Recorded summary tables above come from an explicit `--offline-fixture` run (clearly tagged `data_origin: "offline_fixture"` in the API and UI) so no fake URLs or fabricated news are ever mixed with live cached GDELT/RSS articles (`data_origin: "live_cache"`).
-- **See also:** [docs/ASSIGNMENT_EXPLANATION.md](docs/ASSIGNMENT_EXPLANATION.md) for the concise one-page engineering summary designed for technical interviews.
