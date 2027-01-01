@@ -1,0 +1,248 @@
+{
+  "puzzle_id": "final-1",
+  "news_date": "2026-12-27",
+  "grid": [
+    "##TRADE##",
+    "#####R#D#",
+    "####TOUR#",
+    "#####N#A#",
+    "##F#TEAM#",
+    "##I#I##A#",
+    "##B#T####",
+    "#SEALS###",
+    "##R#E####"
+  ],
+  "words": [
+    {
+      "id": "1A",
+      "direction": "across",
+      "row": 1,
+      "col": 3,
+      "answer": "TRADE",
+      "clue": "Commerce flow tracked by economists; tied to 'Leaders gather at global ___ treaty summit'",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Leaders gather at global trade treaty summit",
+        "url": "https://example.org/test-fixture/2026-12-27/politics-5",
+        "published_date": "2026-12-27"
+      }
+    },
+    {
+      "id": "2D",
+      "direction": "down",
+      "row": 1,
+      "col": 6,
+      "answer": "DRONE",
+      "clue": "Pilotless aircraft used for surveys; tied to 'Solar ___ sets endurance orbit flight mark'",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Solar drone sets endurance orbit flight mark",
+        "url": "https://example.org/test-fixture/2026-12-27/technology-7",
+        "published_date": "2026-12-27"
+      }
+    },
+    {
+      "id": "3D",
+      "direction": "down",
+      "row": 2,
+      "col": 8,
+      "answer": "DRAMA",
+      "clue": "Gripping series built on high stakes; tied to 'Cinema festival unveils surprise ___ trailer'",
+      "topic": "entertainment",
+      "source": {
+        "title": "Cinema festival unveils surprise drama trailer",
+        "url": "https://example.org/test-fixture/2026-12-27/entertainment-3",
+        "published_date": "2026-12-27"
+      }
+    },
+    {
+      "id": "4A",
+      "direction": "across",
+      "row": 3,
+      "col": 5,
+      "answer": "TOUR",
+      "clue": "In entertainment news: Pop singer closes record arena concert ___",
+      "topic": "entertainment",
+      "source": {
+        "title": "Pop singer closes record arena concert tour",
+        "url": "https://example.org/test-fixture/2026-12-27/entertainment-4",
+        "published_date": "2026-12-27"
+      }
+    },
+    {
+      "id": "5D",
+      "direction": "down",
+      "row": 5,
+      "col": 3,
+      "answer": "FIBER",
+      "clue": "Fast broadband strand laid underground; tied to 'Engineers unveil fast quantum ___ router'",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Engineers unveil fast quantum fiber router",
+        "url": "https://example.org/test-fixture/2026-12-27/technology-8",
+        "published_date": "2026-12-27"
+      }
+    },
+    {
+      "id": "6A",
+      "direction": "across",
+      "row": 5,
+      "col": 5,
+      "answer": "TEAM",
+      "clue": "In sports news: Cricket captain guides ___ to trophy win",
+      "topic": "sports",
+      "source": {
+        "title": "Cricket captain guides team to trophy win",
+        "url": "https://example.org/test-fixture/2026-12-27/sports-1",
+        "published_date": "2026-12-27"
+      }
+    },
+    {
+      "id": "6D",
+      "direction": "down",
+      "row": 5,
+      "col": 5,
+      "answer": "TITLE",
+      "clue": "In sports news: Young striker seals soccer league ___ match",
+      "topic": "sports",
+      "source": {
+        "title": "Young striker seals soccer league title match",
+        "url": "https://example.org/test-fixture/2026-12-27/sports-2",
+        "published_date": "2026-12-27"
+      }
+    },
+    {
+      "id": "7A",
+      "direction": "across",
+      "row": 8,
+      "col": 2,
+      "answer": "SEALS",
+      "clue": "In sports news: Young striker ___ soccer league title match",
+      "topic": "sports",
+      "source": {
+        "title": "Young striker seals soccer league title match",
+        "url": "https://example.org/test-fixture/2026-12-27/sports-2",
+        "published_date": "2026-12-27"
+      }
+    }
+  ],
+  "plays": [
+    {
+      "persona": "sports_fan",
+      "attempts": [
+        {
+          "word": "6D",
+          "guess": "YOUNG"
+        },
+        {
+          "word": "7A",
+          "guess": "YOUNG"
+        },
+        {
+          "word": "6A",
+          "guess": "TEAM"
+        },
+        {
+          "word": "2D",
+          "guess": "DRONE"
+        },
+        {
+          "word": "1A",
+          "guess": "TRADE"
+        },
+        {
+          "word": "3D",
+          "guess": "DRAMA"
+        },
+        {
+          "word": "4A",
+          "guess": "TOUR"
+        },
+        {
+          "word": "5D",
+          "guess": "FIBER"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 6
+    },
+    {
+      "persona": "entertainment_fan",
+      "attempts": [
+        {
+          "word": "3D",
+          "guess": "DRAMA"
+        },
+        {
+          "word": "4A",
+          "guess": "TOUR"
+        },
+        {
+          "word": "2D",
+          "guess": "DRONE"
+        },
+        {
+          "word": "6D",
+          "guess": "YOUNG"
+        },
+        {
+          "word": "7A",
+          "guess": "YOUNG"
+        },
+        {
+          "word": "1A",
+          "guess": "TRADE"
+        },
+        {
+          "word": "5D",
+          "guess": "FIBER"
+        },
+        {
+          "word": "6A",
+          "guess": "TEAM"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 6
+    },
+    {
+      "persona": "current_affairs_fan",
+      "attempts": [
+        {
+          "word": "2D",
+          "guess": "DRONE"
+        },
+        {
+          "word": "1A",
+          "guess": "TRADE"
+        },
+        {
+          "word": "5D",
+          "guess": "FIBER"
+        },
+        {
+          "word": "3D",
+          "guess": "DRAMA"
+        },
+        {
+          "word": "6D",
+          "guess": "YOUNG"
+        },
+        {
+          "word": "7A",
+          "guess": "SEALS"
+        },
+        {
+          "word": "4A",
+          "guess": "TOUR"
+        },
+        {
+          "word": "6A",
+          "guess": "TEAM"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 7
+    }
+  ]
+}

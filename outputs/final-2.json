@@ -1,0 +1,248 @@
+{
+  "puzzle_id": "final-2",
+  "news_date": "2026-12-29",
+  "grid": [
+    "########M",
+    "E#######A",
+    "ACTOR###J",
+    "R###E###O",
+    "N###LASER",
+    "S###A#U##",
+    "##MAYOR##",
+    "######G##",
+    "###POWER#"
+  ],
+  "words": [
+    {
+      "id": "1D",
+      "direction": "down",
+      "row": 1,
+      "col": 9,
+      "answer": "MAJOR",
+      "clue": "In sports news: Tennis star claims ___ finals trophy win",
+      "topic": "sports",
+      "source": {
+        "title": "Tennis star claims major finals trophy win",
+        "url": "https://example.org/test-fixture/2026-12-29/sports-2",
+        "published_date": "2026-12-29"
+      }
+    },
+    {
+      "id": "2D",
+      "direction": "down",
+      "row": 2,
+      "col": 1,
+      "answer": "EARNS",
+      "clue": "In entertainment news: Stage actor ___ top award at theatre gala",
+      "topic": "entertainment",
+      "source": {
+        "title": "Stage actor earns top award at theatre gala",
+        "url": "https://example.org/test-fixture/2026-12-29/entertainment-4",
+        "published_date": "2026-12-29"
+      }
+    },
+    {
+      "id": "3A",
+      "direction": "across",
+      "row": 3,
+      "col": 1,
+      "answer": "ACTOR",
+      "clue": "In entertainment news: Stage ___ earns top award at theatre gala",
+      "topic": "entertainment",
+      "source": {
+        "title": "Stage actor earns top award at theatre gala",
+        "url": "https://example.org/test-fixture/2026-12-29/entertainment-4",
+        "published_date": "2026-12-29"
+      }
+    },
+    {
+      "id": "4D",
+      "direction": "down",
+      "row": 3,
+      "col": 5,
+      "answer": "RELAY",
+      "clue": "In sports news: Track sprinter breaks indoor marathon ___ pace",
+      "topic": "sports",
+      "source": {
+        "title": "Track sprinter breaks indoor marathon relay pace",
+        "url": "https://example.org/test-fixture/2026-12-29/sports-1",
+        "published_date": "2026-12-29"
+      }
+    },
+    {
+      "id": "5A",
+      "direction": "across",
+      "row": 5,
+      "col": 5,
+      "answer": "LASER",
+      "clue": "In technology news: Factory robot adopts new vision ___ sensor",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Factory robot adopts new vision laser sensor",
+        "url": "https://example.org/test-fixture/2026-12-29/technology-7",
+        "published_date": "2026-12-29"
+      }
+    },
+    {
+      "id": "6D",
+      "direction": "down",
+      "row": 5,
+      "col": 7,
+      "answer": "SURGE",
+      "clue": "Notable business subject in the report; tied to 'Export ___ boosts quarterly airline profit'",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Export surge boosts quarterly airline profit",
+        "url": "https://example.org/test-fixture/2026-12-29/business-6",
+        "published_date": "2026-12-29"
+      }
+    },
+    {
+      "id": "7A",
+      "direction": "across",
+      "row": 7,
+      "col": 3,
+      "answer": "MAYOR",
+      "clue": "Notable politics subject in the report; tied to '___ presents balanced annual city budget'",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Mayor presents balanced annual city budget",
+        "url": "https://example.org/test-fixture/2026-12-29/politics-5",
+        "published_date": "2026-12-29"
+      }
+    },
+    {
+      "id": "8A",
+      "direction": "across",
+      "row": 9,
+      "col": 4,
+      "answer": "POWER",
+      "clue": "Notable technology subject in the report; tied to 'Cloud startup ships low-___ server chip'",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Cloud startup ships low-power server chip",
+        "url": "https://example.org/test-fixture/2026-12-29/technology-8",
+        "published_date": "2026-12-29"
+      }
+    }
+  ],
+  "plays": [
+    {
+      "persona": "sports_fan",
+      "attempts": [
+        {
+          "word": "4D",
+          "guess": "RELAY"
+        },
+        {
+          "word": "1D",
+          "guess": "MAJOR"
+        },
+        {
+          "word": "7A",
+          "guess": "MAYOR"
+        },
+        {
+          "word": "2D",
+          "guess": "AWARD"
+        },
+        {
+          "word": "3A",
+          "guess": "ACTOR"
+        },
+        {
+          "word": "5A",
+          "guess": "LASER"
+        },
+        {
+          "word": "6D",
+          "guess": "SURGE"
+        },
+        {
+          "word": "8A",
+          "guess": "POWER"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 7
+    },
+    {
+      "persona": "entertainment_fan",
+      "attempts": [
+        {
+          "word": "2D",
+          "guess": "ACTOR"
+        },
+        {
+          "word": "3A",
+          "guess": "ACTOR"
+        },
+        {
+          "word": "4D",
+          "guess": "RELAY"
+        },
+        {
+          "word": "1D",
+          "guess": "MAJOR"
+        },
+        {
+          "word": "5A",
+          "guess": "LASER"
+        },
+        {
+          "word": "6D",
+          "guess": "SURGE"
+        },
+        {
+          "word": "7A",
+          "guess": "MAYOR"
+        },
+        {
+          "word": "8A",
+          "guess": "POWER"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 7
+    },
+    {
+      "persona": "current_affairs_fan",
+      "attempts": [
+        {
+          "word": "5A",
+          "guess": "ROBOT"
+        },
+        {
+          "word": "6D",
+          "guess": "SURGE"
+        },
+        {
+          "word": "7A",
+          "guess": "MAYOR"
+        },
+        {
+          "word": "8A",
+          "guess": "POWER"
+        },
+        {
+          "word": "4D",
+          "guess": "RELAY"
+        },
+        {
+          "word": "1D",
+          "guess": "MAJOR"
+        },
+        {
+          "word": "2D",
+          "guess": "AWARD"
+        },
+        {
+          "word": "3A",
+          "guess": "ACTOR"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 6
+    }
+  ]
+}

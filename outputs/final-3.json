@@ -1,0 +1,248 @@
+{
+  "puzzle_id": "final-3",
+  "news_date": "2026-12-31",
+  "grid": [
+    "####G#M##",
+    "###MOVIE#",
+    "#D##A#N##",
+    "MEDAL#U#H",
+    "#B####T#O",
+    "#U##CLEAN",
+    "#T######O",
+    "####RADAR",
+    "#########"
+  ],
+  "words": [
+    {
+      "id": "1D",
+      "direction": "down",
+      "row": 1,
+      "col": 5,
+      "answer": "GOAL",
+      "clue": "Notable sports subject in the report; tied to 'Last-minute ___ settles year-end derby match'",
+      "topic": "sports",
+      "source": {
+        "title": "Last-minute goal settles year-end derby match",
+        "url": "https://example.org/test-fixture/2026-12-31/sports-1",
+        "published_date": "2026-12-31"
+      }
+    },
+    {
+      "id": "2D",
+      "direction": "down",
+      "row": 1,
+      "col": 7,
+      "answer": "MINUTE",
+      "clue": "Notable sports subject in the report; tied to 'Last-___ goal settles year-end derby match'",
+      "topic": "sports",
+      "source": {
+        "title": "Last-minute goal settles year-end derby match",
+        "url": "https://example.org/test-fixture/2026-12-31/sports-1",
+        "published_date": "2026-12-31"
+      }
+    },
+    {
+      "id": "3A",
+      "direction": "across",
+      "row": 2,
+      "col": 4,
+      "answer": "MOVIE",
+      "clue": "Big-screen story debuting Friday; tied to 'Director premieres bold sci-fi ___ trailer'",
+      "topic": "entertainment",
+      "source": {
+        "title": "Director premieres bold sci-fi movie trailer",
+        "url": "https://example.org/test-fixture/2026-12-31/entertainment-4",
+        "published_date": "2026-12-31"
+      }
+    },
+    {
+      "id": "4D",
+      "direction": "down",
+      "row": 3,
+      "col": 2,
+      "answer": "DEBUT",
+      "clue": "In entertainment news: Hit album tops charts after concert ___",
+      "topic": "entertainment",
+      "source": {
+        "title": "Hit album tops charts after concert debut",
+        "url": "https://example.org/test-fixture/2026-12-31/entertainment-3",
+        "published_date": "2026-12-31"
+      }
+    },
+    {
+      "id": "5A",
+      "direction": "across",
+      "row": 4,
+      "col": 1,
+      "answer": "MEDAL",
+      "clue": "In sports news: Rising bowler wins season cricket ___ honor",
+      "topic": "sports",
+      "source": {
+        "title": "Rising bowler wins season cricket medal honor",
+        "url": "https://example.org/test-fixture/2026-12-31/sports-2",
+        "published_date": "2026-12-31"
+      }
+    },
+    {
+      "id": "6D",
+      "direction": "down",
+      "row": 4,
+      "col": 9,
+      "answer": "HONOR",
+      "clue": "In sports news: Rising bowler wins season cricket medal ___",
+      "topic": "sports",
+      "source": {
+        "title": "Rising bowler wins season cricket medal honor",
+        "url": "https://example.org/test-fixture/2026-12-31/sports-2",
+        "published_date": "2026-12-31"
+      }
+    },
+    {
+      "id": "7A",
+      "direction": "across",
+      "row": 6,
+      "col": 5,
+      "answer": "CLEAN",
+      "clue": "In politics news: Senate approves fresh ___ energy tariff bill",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Senate approves fresh clean energy tariff bill",
+        "url": "https://example.org/test-fixture/2026-12-31/politics-5",
+        "published_date": "2026-12-31"
+      }
+    },
+    {
+      "id": "8A",
+      "direction": "across",
+      "row": 8,
+      "col": 5,
+      "answer": "RADAR",
+      "clue": "Detection sweep monitoring the skies; tied to 'Rocket carries next-gen ___ satellite aloft'",
+      "topic": "current_affairs",
+      "source": {
+        "title": "Rocket carries next-gen radar satellite aloft",
+        "url": "https://example.org/test-fixture/2026-12-31/technology-7",
+        "published_date": "2026-12-31"
+      }
+    }
+  ],
+  "plays": [
+    {
+      "persona": "sports_fan",
+      "attempts": [
+        {
+          "word": "1D",
+          "guess": "GOAL"
+        },
+        {
+          "word": "2D",
+          "guess": "MINUTE"
+        },
+        {
+          "word": "5A",
+          "guess": "MEDAL"
+        },
+        {
+          "word": "6D",
+          "guess": "MEDAL"
+        },
+        {
+          "word": "7A",
+          "guess": "FRESH"
+        },
+        {
+          "word": "4D",
+          "guess": "DEBUT"
+        },
+        {
+          "word": "8A",
+          "guess": "RADAR"
+        },
+        {
+          "word": "3A",
+          "guess": "MOVIE"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 6
+    },
+    {
+      "persona": "entertainment_fan",
+      "attempts": [
+        {
+          "word": "4D",
+          "guess": "ALBUM"
+        },
+        {
+          "word": "3A",
+          "guess": "MOVIE"
+        },
+        {
+          "word": "1D",
+          "guess": "GOAL"
+        },
+        {
+          "word": "2D",
+          "guess": "MINUTE"
+        },
+        {
+          "word": "8A",
+          "guess": "RADAR"
+        },
+        {
+          "word": "5A",
+          "guess": "MEDAL"
+        },
+        {
+          "word": "6D",
+          "guess": "HONOR"
+        },
+        {
+          "word": "7A",
+          "guess": "CLEAN"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 7
+    },
+    {
+      "persona": "current_affairs_fan",
+      "attempts": [
+        {
+          "word": "7A",
+          "guess": "CLEAN"
+        },
+        {
+          "word": "8A",
+          "guess": "RADAR"
+        },
+        {
+          "word": "1D",
+          "guess": "LAST"
+        },
+        {
+          "word": "2D",
+          "guess": "MINUTE"
+        },
+        {
+          "word": "5A",
+          "guess": "MEDAL"
+        },
+        {
+          "word": "6D",
+          "guess": "HONOR"
+        },
+        {
+          "word": "4D",
+          "guess": "DEBUT"
+        },
+        {
+          "word": "3A",
+          "guess": "MOVIE"
+        }
+      ],
+      "gave_up": false,
+      "words_solved": 7
+    }
+  ]
+}
