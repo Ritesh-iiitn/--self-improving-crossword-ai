@@ -76,37 +76,40 @@ flowchart LR
 
 ---
 
-## Learning Mechanism
+## 6. Learning Mechanism
 
-The system aims to maintain a balanced difficulty level where each persona solves **5–6 words out of 8**.
+The system tunes puzzle difficulty so each persona solves **5–6 words out of 8** without giving up.
 
-After every training round, the engine calculates the loss for each persona:
+### Per-Persona Loss ($L_p$)
 
-\[
+After each training round, persona $p$'s difficulty loss is:
+
+$$
 L_p =
 \begin{cases}
-1.25(5-s_p)^2 + 0.35 \cdot \mathbb{I}(\text{gave\_up}), & s_p < 5\\
-0, & 5 \leq s_p \leq 6\\
-(s_p-6)^2, & s_p > 6
+1.25\,(5 - s_p)^2 + 0.35\,\mathbf{1}(\text{gave\_up}), & s_p < 5 \\
+0, & 5 \le s_p \le 6 \\
+(s_p - 6)^2, & s_p > 6
 \end{cases}
-\]
+$$
 
-Where:
-- \(s_p\) = number of words solved by persona \(p\).
-- \(\mathbb{I}(\text{gave\_up})\) = 1 if the persona gave up, otherwise 0.
-- Scores between 5 and 6 receive zero difficulty penalty.
+- $s_p \in [0, 8]$: number of words solved by persona $p$.
+- $\mathbf{1}(\text{gave\_up}) \in \{0, 1\}$: `1` if the persona hit its miss cap and gave up, else `0`.
+- **Target band ($5 \le s_p \le 6$):** zero penalty.
+- **Too easy ($s_p > 6$):** quadratic penalty $(s_p - 6)^2$ (e.g., $8/8 \implies 4.0$).
+- **Too hard ($s_p < 5$):** steeper quadratic penalty $1.25(5 - s_p)^2$ plus a `0.35` give-up penalty.
 
-The combined optimization objective is:
+### Combined Objective ($L$)
 
-\[
-L = \sum_{p=1}^{3} L_p + 0.25 \cdot \operatorname{Var}(s_1,s_2,s_3)
-\]
+$$
+L = \sum_{p=1}^{3} L_p + 0.25\,\operatorname{Var}(s_1, s_2, s_3)
+$$
 
-The variance penalty encourages balanced performance across all three personas.
+where $\operatorname{Var}(s_1, s_2, s_3)$ is the variance across the three personas' solved counts. Adding $0.25 \cdot \operatorname{Var}$ penalizes lopsided outcomes (for example, one persona acing the puzzle while another struggles).
 
 ### Automatic Strategy Optimization
 
-After calculating the loss, the `StrategyOptimizer` applies bounded updates to:
+After calculating $L$, `StrategyOptimizer` applies bounded updates to:
 
 - `overall_difficulty`
 - `clue_complexity`
@@ -119,28 +122,20 @@ After calculating the loss, the `StrategyOptimizer` applies bounded updates to:
 - `max_words_per_topic`
 
 Every optimization step records:
-- Previous configuration
-- Updated configuration
-- Persona scores
-- Calculated loss
-- Parameters changed
-- Data-based reasons for each change
+- Previous configuration & updated configuration
+- Persona scores & calculated loss
+- Parameters changed & data-based reasons for each change
 
-The improvement history is saved immediately to:
-
-- `logs/improvement_log.json`
-- SQLite database
+Saved immediately to `logs/improvement_log.json` and SQLite.
 
 ### Evaluation Protection
 
 During `--mode evaluate`:
 
-- Creator configuration updates are disabled.
-- The learned configuration remains unchanged.
-- Training and evaluation dates cannot overlap.
-- Any overlapping date triggers an anti-data-leakage error.
+- Creator configuration updates are disabled (learned config is frozen).
+- Training and evaluation dates cannot overlap; any overlap raises an anti-data-leakage error.
 
-This ensures that final evaluation measures the creator's learned performance on previously unseen news dates.
+---
 
 ## 7. Real Bugs Diagnosed & Fixed
 
@@ -169,7 +164,7 @@ This ensures that final evaluation measures the creator's learned performance on
 
 *\*Unseen evaluation snapshots are from the earlier CLI run using frozen config v6 (`outputs/final-1..3.json`, all 3 `PASS check_puzzle.py`, mean loss `1.723`, 0 give-ups). Re-running `--mode evaluate` after the latest v7 training run will refresh them cleanly.*
 
-**Honest takeaway:** Rounds 1–3 were too easy (`loss = 12.000`). Raising difficulty landed cleanly near target in Round 4 (`6/6/7`, `loss = 1.056`), dipped slightly below target in Round 5 (`3/5/4`, `loss = 6.417`, still 0 give-ups), and the optimizer immediately reversed direction — lowering `overall_difficulty` (`0.771 → 0.721`), boosting `sports` (`0.58 → 0.74`) and `current_affairs` (`0.61 → 0.69`), and raising `cross_persona_balance_weight` (`0.65 → 0.73`). **24/24 automated pytest tests pass.**
+**Honest takeaway:** Rounds 1–3 were too easy (`loss = 12.000`, since $3 \times (8 - 6)^2 + 0 = 12$). Raising difficulty landed cleanly near target in Round 4 (`6/6/7`, `loss = 1.056`), dipped slightly below target in Round 5 (`3/5/4`, `loss = 6.417`, still 0 give-ups), and the optimizer immediately reversed direction — lowering `overall_difficulty` (`0.771 → 0.721`), boosting `sports` (`0.58 → 0.74`) and `current_affairs` (`0.61 → 0.69`), and raising `cross_persona_balance_weight` (`0.65 → 0.73`). **24/24 automated pytest tests pass.**
 
 ---
 
