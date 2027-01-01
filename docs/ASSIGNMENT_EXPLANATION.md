@@ -76,17 +76,71 @@ flowchart LR
 
 ---
 
-## 6. Learning Mechanism (Target: 5–6 Solved / Persona)
+## Learning Mechanism
 
-After each training round, the engine computes:
-- **Below 5 solved:** $L_p = 1.25 \cdot (5 - s_p)^2 + 0.35 \cdot \mathbb{I}[\text{gave\_up}]$ *(stronger penalty against frustration/give-ups)*
-- **5 to 6 solved:** $L_p = 0$ *(sweet spot — zero difficulty penalty)*
-- **Above 6 solved:** $L_p = (s_p - 6)^2$ *(penalizes excessive ease)*
-- **Combined objective:** $L = \sum_p L_p + 0.25 \cdot \operatorname{Var}(\{s_p\})$
+The system aims to maintain a balanced difficulty level where each persona solves **5–6 words out of 8**.
 
-`StrategyOptimizer` applies bounded updates to `overall_difficulty`, `clue_complexity`, `answer_familiarity`, `clue_hint_directness`, `news_relevance_threshold`, per-topic weights, word-length bounds, `cross_persona_balance_weight`, and `max_words_per_topic`. Every change, before/after snapshot, and data-grounded reason is logged immediately to `logs/improvement_log.json` and SQLite. During `--mode evaluate`, config updates are **blocked** and overlapping training dates raise an anti-leakage error.
+After every training round, the engine calculates the loss for each persona:
 
----
+\[
+L_p =
+\begin{cases}
+1.25(5-s_p)^2 + 0.35 \cdot \mathbb{I}(\text{gave\_up}), & s_p < 5\\
+0, & 5 \leq s_p \leq 6\\
+(s_p-6)^2, & s_p > 6
+\end{cases}
+\]
+
+Where:
+- \(s_p\) = number of words solved by persona \(p\).
+- \(\mathbb{I}(\text{gave\_up})\) = 1 if the persona gave up, otherwise 0.
+- Scores between 5 and 6 receive zero difficulty penalty.
+
+The combined optimization objective is:
+
+\[
+L = \sum_{p=1}^{3} L_p + 0.25 \cdot \operatorname{Var}(s_1,s_2,s_3)
+\]
+
+The variance penalty encourages balanced performance across all three personas.
+
+### Automatic Strategy Optimization
+
+After calculating the loss, the `StrategyOptimizer` applies bounded updates to:
+
+- `overall_difficulty`
+- `clue_complexity`
+- `answer_familiarity`
+- `clue_hint_directness`
+- `news_relevance_threshold`
+- Per-topic weights
+- Word-length bounds
+- `cross_persona_balance_weight`
+- `max_words_per_topic`
+
+Every optimization step records:
+- Previous configuration
+- Updated configuration
+- Persona scores
+- Calculated loss
+- Parameters changed
+- Data-based reasons for each change
+
+The improvement history is saved immediately to:
+
+- `logs/improvement_log.json`
+- SQLite database
+
+### Evaluation Protection
+
+During `--mode evaluate`:
+
+- Creator configuration updates are disabled.
+- The learned configuration remains unchanged.
+- Training and evaluation dates cannot overlap.
+- Any overlapping date triggers an anti-data-leakage error.
+
+This ensures that final evaluation measures the creator's learned performance on previously unseen news dates.
 
 ## 7. Real Bugs Diagnosed & Fixed
 
