@@ -175,7 +175,6 @@ Instead of manually tweaking prompts after each round, I built a **feedback-driv
 
 **Key engineering separation:** Creator generates → Players evaluate → Evaluator scores loss → Optimizer updates Creator config — modular, measurable, and fully automatic with zero prompt edits between rounds.
 
-> *"I implemented a feedback-driven optimization loop using an asymmetric loss function. Instead of maximizing the average number of solved words, I targeted 5–6 solved words per persona and introduced a variance penalty to maintain balanced difficulty. After each training round, my `StrategyOptimizer` analyzes persona-level performance and applies bounded updates to parameters such as clue complexity, answer familiarity, topic weights, and overall difficulty. Every change is persisted with its reason, making the learning process traceable. I also implemented evaluation-mode protection so the system cannot modify its learned configuration using unseen evaluation data."*
 
 ---
 
