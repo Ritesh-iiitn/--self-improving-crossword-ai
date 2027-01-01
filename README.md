@@ -1,8 +1,5 @@
 # NewsCrossword AI — Engineering & Architecture Summary
 
-*A concise, interviewer-ready overview of design decisions, algorithms, learning mechanics, real bugs solved, and verified results.*
-
-> Looking for the concise reviewer sheet? See **[ONE_PAGE_SUMMARY.md](ONE_PAGE_SUMMARY.md)**.
 
 ---
 
