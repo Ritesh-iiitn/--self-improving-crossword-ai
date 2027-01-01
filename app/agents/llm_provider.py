@@ -358,8 +358,8 @@ class HeuristicLLMProvider(BaseLLMProvider):
                 f"Notable {candidate.detailed_topic.value.lower()} subject in the report",
             ),
         )
-        headline_clean = _mask_answer_in_text(candidate.source.title, ans, "it")
-        context_clean = _mask_answer_in_text(candidate.context_sentence, ans, "this")
+        headline_clean = _mask_answer_in_text(candidate.source.title, ans, "___")
+        context_clean = _mask_answer_in_text(candidate.context_sentence, ans, "___")
 
         # Keep clues crisp and safe against check_puzzle.py's stripped substring leakage test.
         headline_short = " ".join(headline_clean.split()[:10]).rstrip(".,;:")
@@ -373,7 +373,7 @@ class HeuristicLLMProvider(BaseLLMProvider):
         if headline_short and len(headline_short) <= 55 and not clue_leaks_answer(f"{def_balanced}; {headline_short}", ans):
             balanced_clue = f"{def_balanced}; tied to '{headline_short}'"
 
-        cryptic_light = f"Key {candidate.detailed_topic.value.lower()} answer behind: {context_short}"
+        cryptic_light = f"In {candidate.detailed_topic.value.lower()} news: {context_short}"
         if len(cryptic_light) > 95 or clue_leaks_answer(cryptic_light, ans):
             cryptic_light = f"Central {candidate.detailed_topic.value.lower()} focus in {candidate.source.published_date} reporting"
 
