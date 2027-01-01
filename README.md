@@ -202,3 +202,45 @@ Covers: 9×9 dimensions, 8 unique words, collision/adjacent-run prevention, Netw
 - **Offline fixture verification:** When run in an environment without `GEMINI_API_KEY` or live outbound network access, the system falls back to `HeuristicLLMProvider` and an explicit `--offline-fixture` dataset. Live historical runs should always use `GEMINI_API_KEY` + GDELT/RSS so every article URL is pulled from real published news.
 - **Sensitivity of 3-miss streak limit:** Because `sports_fan` gives up after only 3 consecutive misses, small difficulty overshoots can cause sharp score drops—motivating bounded updates and asymmetric loss weighting (`1.25` below 5 vs `1.0` above 6).
 - **Additional write-up:** See [docs/ASSIGNMENT_EXPLANATION.md](docs/ASSIGNMENT_EXPLANATION.md) for the one-page summary.
+
+---
+
+## 14. Web Dashboard (Crossword AI Agent Console)
+
+A production-style Next.js 16 + FastAPI + Server-Sent Events (SSE) management & observability dashboard is included in `frontend/` and `app/api/`.
+
+### Quick Start
+
+```bash
+chmod +x start_dashboard.sh
+./start_dashboard.sh
+```
+
+Or run backend and frontend separately:
+
+```bash
+# Terminal 1 — FastAPI backend + SSE event stream
+source .venv/bin/activate
+uvicorn app.api.server:app --host 127.0.0.1 --port 8000 --reload
+
+# Terminal 2 — Next.js 16 dashboard
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` (API docs at `http://127.0.0.1:8000/docs`).
+
+### Dashboard Pages
+
+- **Overview (`/`)** — Live KPIs, active LLM provider/model, creator config snapshot, and SSE-powered agent activity timeline.
+- **Agent Workspace (`/agents`)** — Interactive React Flow DAG of all 11 backend stages with animated edges, Start/Stop controls, and right-side detail drawer (input/output JSON, logs, errors, duration, model).
+- **Crossword Studio (`/studio`)** — Generate or inspect 9×9 puzzles with an interactive grid, word/cell highlighting, Across/Down clues, source links, authorized solution toggle, and 8-point `check_puzzle.py` validation.
+- **Player Simulation (`/simulation`)** — Three isolated persona cards, chronological attempt playback, streak/give-up tracking, and comparison bar chart.
+- **Training & Optimization (`/training`)** — 5-round timeline, target 5–6 solved band chart, loss curve, automatic parameter diff cards, and learned config inspector.
+- **Analytics (`/analytics`)** — Filtered Recharts visualizations across rounds, personas, topics, clue difficulty, and validation success rate.
+- **Evaluation (`/evaluation`)** — Unseen 3-date evaluation launcher (config frozen, anti-leakage enforced), puzzle previews, loss improvement summary, and one-click JSON downloads.
+- **News Sources (`/news`)** — Cached live GDELT/RSS articles and explicitly labeled offline fixtures with topic/date/origin filters.
+- **Settings (`/settings`)** — Provider & model selection (Groq primary, Gemini, heuristic) and secure server-side `.env` API key updates (never returned to the browser).
+
