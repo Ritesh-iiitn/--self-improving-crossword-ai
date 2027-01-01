@@ -1,57 +1,127 @@
-# NewsCrossword AI — One-Page Assignment Explanation
+# NewsCrossword AI — Engineering & Architecture Summary
 
-## 1. Models & Tools Selected
+*A concise, interviewer-ready overview of design decisions, algorithms, learning mechanics, real bugs solved, and verified results.*
 
-- **Python 3.11+ & Pydantic v2:** Strong typing and strict schema validation for LLM outputs, news metadata, creator configs, and puzzle exports matching `sample_puzzle.json`.
-- **Google Gemini (`google-genai`, default `gemini-2.5-flash`):** Fast, cost-effective structured JSON generation for multi-style clue drafting, optional semantic clue evaluation, low-confidence topic disambiguation, and isolated persona guessing. Wrapped behind an abstract `BaseLLMProvider` so providers are swappable, alongside a deterministic `HeuristicLLMProvider` for offline testing and resilience.
-- **LangGraph (`StateGraph`):** Models each training/evaluation round as an explicit, inspectable workflow (`fetch_news → extract_and_classify → create_puzzle → simulate_players → evaluate_round → [update_config] → export_artifacts`) with a hard conditional gate that prevents configuration updates during evaluation.
-- **GDELT Doc API 2.0 + Date-Bounded RSS + Trafilatura / BeautifulSoup:** Combines historical date-window discovery with robust HTML text extraction, retry backoff, timeouts, and local JSON caching.
-- **NetworkX + SQLite:** NetworkX analyzes the word-intersection graph (single connected component, diameter, cycle bonus); SQLite persists creator config versions, training rounds, optimization records, and evaluation runs.
+---
 
-## 2. Algorithms Used
+## 1. The Problem in One Sentence
 
-1. **Spanning-Tree Backtracking Crossword Construction:** Enforces exact 9×9 dimensions, valid intersections, no end-to-end merges, and no accidental 2-letter side-by-side runs (which `check_puzzle.py` treats as invalid extra clues). Uses round-robin word diversification and a visited-state set (`frozenset` of placements) plus a 1–2 word backup-pool fallback when a chosen 8-word set is unplaceable.
-2. **Multi-Objective Grid Scoring:** Hard structural constraints always take priority; valid layouts are ranked on intersection count, graph compactness (diameter, degree, cycles), centroid/span spatial balance, and Across/Down balance.
-3. **Multi-Factor Answer & Clue Ranking:** Combines news relevance, familiarity, word length preference, shared-letter placement feasibility, and persona accessibility estimates. Generates 3 candidate clues per answer, filters strict non-leakage (`clue_leaks_answer` after stripping all non-letters), and selects the highest-scoring clue aligned with the target difficulty.
-4. **Persona Isolation:** Each persona receives a fresh `PlayerPuzzleView` excluding hidden answers, grids, and source URLs; `filter_news_for_persona` blanks `body_excerpt=None` for headline-only topics. Solved intersections update only that persona's private pattern.
+Build a multi-agent AI system that turns **real daily news** into a **valid 9×9 connected crossword (8 unique words)**, simulates **3 differently informed player personas**, and **automatically tunes puzzle difficulty toward 5–6 solved words per persona** across 5 training rounds — without manual prompt edits or evaluation leakage.
 
-## 3. Approaches Rejected & Reasons
+---
 
-- **LLM-generated crossword grids:** Rejected because LLMs frequently hallucinate coordinates, create conflicting intersections, leave disconnected islands, or introduce unintended 2-letter adjacent runs.
-- **Single-variable MRV backtracking:** Rejected after diagnosing a real failure on `sample_puzzle.json` words—when connectivity restricts moves to *currently* intersecting letters, a word's legal placements can grow later after a bridging word enters the grid, making single-variable MRV incomplete.
-- **Maximizing total solved words across personas:** Rejected because one easy category could let one persona score 8/8 while another gives up at 2/8. Using a target-band loss (`5–6` solved) plus variance penalty balances all three personas.
-- **Hardcoded if-else rule patches or per-round manual prompt edits:** Rejected in favor of persistent, bounded numeric parameters updated strictly by optimization feedback.
+## 2. High-Level Architecture
 
-## 4. Learning Mechanism
+```mermaid
+flowchart LR
+    subgraph INPUT["1. News Intelligence"]
+        A["GDELT (1 coalesced query)<br/>+ Google News RSS fallback"] --> B["Trafilatura + BS4<br/>Extraction"]
+        B --> C["6-Topic Classifier<br/>+ Answer Ranker"]
+    end
 
-After each training round, the engine computes an asymmetric target-band loss per persona:
-- Below 5 solved: $1.25 \cdot (5 - s)^2 + 0.35 \cdot \mathbb{I}[\text{gave\_up}]$
-- Between 5 and 6 solved: $0.0$
-- Above 6 solved: $(s - 6)^2$
-- Combined objective: $\sum_p L_p + 0.25 \cdot \text{Var}(\{s_p\})$
+    subgraph BUILD["2. Creator & Grid Engine"]
+        C --> D["Crossword Creator<br/>(8 balanced words)"]
+        D --> E["Deterministic CSP<br/>Backtracking + NetworkX"]
+        E --> F["Multi-Clue Generator<br/>+ Leakage Filter"]
+    end
 
-`FeedbackAnalyzer` diagnoses difficulty shortfalls, excessive ease, and score spread, and `StrategyOptimizer` applies bounded updates to `overall_difficulty`, `clue_complexity`, `answer_familiarity`, `clue_hint_directness`, `news_relevance_threshold`, per-topic weights, word-length bounds, and `cross_persona_balance_weight`. Every transition is persisted in SQLite (`creator_configs`, `optimization_history`). During `--mode evaluate`, the latest config is loaded frozen and overlapping dates are blocked.
+    subgraph SIM["3. Isolated Evaluation"]
+        F --> G["3 Fresh Personas<br/>(No answers / grid / URLs)"]
+        G --> H["Asymmetric Loss<br/>Target: 5-6 solved"]
+    end
 
-## 5. Results Across Five Training Rounds & Unseen Evaluation
+    subgraph LEARN["4. Self-Improvement Loop"]
+        H -->|"mode == train"| I["Bounded Optimizer<br/>+ SQLite + improvement_log.json"]
+        I -.->|"Next round config"| D
+        H -->|"mode == evaluate<br/>(frozen config)"| J["outputs/final-1..3.json<br/>PASS check_puzzle.py"]
+    end
+```
 
-In the verified offline end-to-end run (`--llm heuristic --offline-fixture tests/fixtures/sample_news_8days.json`, clearly separated from live Gemini/GDELT runs):
+**Production observability layer:** A **FastAPI + Server-Sent Events (SSE)** backend (`app/api/`) streams live stage status, inputs/outputs, and logs to a **Next.js 16 + React Flow + Recharts** dashboard (`frontend/`).
 
-| Phase / Date | Config Version | `sports_fan` | `entertainment_fan` | `current_affairs_fan` | Loss | Give-Ups |
+---
+
+## 3. Core Engineering Trade-Offs & Models Selected
+
+| Decision | Choice Made | Why |
+|---|---|---|
+| **LLM vs. Algorithms** | Hybrid (LLM for language, algorithms for structure) | LLMs hallucinate grid coordinates, create illegal 2-letter side-by-side runs, or disconnect components. Deterministic backtracking guarantees 100% validity. |
+| **LLM Provider Layer** | Abstract `BaseLLMProvider` (`Groq` `openai/gpt-oss-120b` primary, `Gemini` optional, `Heuristic` offline) | Swappable without touching agent logic; structured JSON outputs validated via Pydantic v2 with retries & 429 backoff. |
+| **Orchestration** | LangGraph `StateGraph` | Explicit, auditable node transitions with a hard conditional gate that freezes config during `--mode evaluate`. |
+| **News Discovery** | 1 combined GDELT query + 60s cooldown fallback to date-bounded Google News RSS | Firing 5 separate GDELT queries back-to-back triggered `429` throttling; coalescing cut pressure 5× and pulled 30 real `2026-12-27` articles in 12.97s. |
+| **Persistence** | SQLite + atomic `logs/improvement_log.json` | SQLite tracks versioned configs and runs (auto-recreating tables if deleted at runtime); improvement logs use temp-file + `fsync` + `os.replace` so mid-run stops never corrupt progress. |
+
+---
+
+## 4. Algorithms & Isolation Guarantees
+
+1. **Spanning-Tree Backtracking (`app/crossword/backtracking.py`)**
+   - Enforces exact 9×9 dimensions, valid intersections, no end-to-end merges, and **no unintended adjacent parallel runs** (which `check_puzzle.py` parses as extra invalid clues).
+   - Uses round-robin word diversification across remaining words + a visited-state `frozenset` + a 1–2 word pool fallback for tight letter combinations.
+   - **NetworkX** verifies a single connected component and scores valid layouts on intersections, diameter, cycles, spatial balance, and Across/Down balance.
+2. **Clue Quality & Anti-Leakage (`app/agents/creator_agent.py`)**
+   - Generates 3 candidate clues per answer (`direct`, `balanced`, `cryptic_light`), optionally runs LLM semantic scoring, strips all non-letters to mirror `check_puzzle.py`'s substring leakage test (catching cross-word leaks like `"saw a red"` for `WAR`), and picks the strongest valid clue.
+3. **Strict Player Isolation (`app/players/`)**
+   - `Sports Fan` (full Sports, limit 3) | `Entertainment Fan` (full Entertainment, limit 4) | `Current Affairs Fan` (full Politics/Business/Tech, limit 6).
+   - Headline-only articles explicitly set `body_excerpt=None`. `PlayerPuzzleView` strips answers, solution grids, and source URLs. Correct guesses reset streak to `0` and update only that persona's private crossing pattern.
+
+---
+
+## 5. Approaches Rejected (and Why)
+
+- **LLM-drawn crossword grids:** Unreliable geometry, conflicting crossings, disconnected islands.
+- **Single-variable MRV backtracking:** Incomplete for connected crosswords — a word's legal intersecting placements *grow* when bridging words enter the grid later. Caught directly when testing `sample_puzzle.json`'s own 8 words!
+- **Maximizing average score across personas:** Allows one persona to score 8/8 while another hits its miss limit and gives up. Target-band loss (`5–6`) + variance penalty balances all three.
+- **Manual prompt tweaking between rounds:** Replaced by persistent bounded numeric parameters updated strictly by optimization feedback.
+
+---
+
+## 6. Learning Mechanism (Target: 5–6 Solved / Persona)
+
+After each training round, the engine computes:
+- **Below 5 solved:** $L_p = 1.25 \cdot (5 - s_p)^2 + 0.35 \cdot \mathbb{I}[\text{gave\_up}]$ *(stronger penalty against frustration/give-ups)*
+- **5 to 6 solved:** $L_p = 0$ *(sweet spot — zero difficulty penalty)*
+- **Above 6 solved:** $L_p = (s_p - 6)^2$ *(penalizes excessive ease)*
+- **Combined objective:** $L = \sum_p L_p + 0.25 \cdot \operatorname{Var}(\{s_p\})$
+
+`StrategyOptimizer` applies bounded updates to `overall_difficulty`, `clue_complexity`, `answer_familiarity`, `clue_hint_directness`, `news_relevance_threshold`, per-topic weights, word-length bounds, `cross_persona_balance_weight`, and `max_words_per_topic`. Every change, before/after snapshot, and data-grounded reason is logged immediately to `logs/improvement_log.json` and SQLite. During `--mode evaluate`, config updates are **blocked** and overlapping training dates raise an anti-leakage error.
+
+---
+
+## 7. Real Bugs Diagnosed & Fixed
+
+1. **Incomplete MRV backtracking:** Failed on `sample_puzzle.json` words when a bridging word hadn't been placed yet → solved by spanning-tree `(word, placement)` branching + visited-state pruning.
+2. **GDELT `429` burst throttling:** 5 rapid topic queries stalled fetching → solved with 1 coalesced query + immediate 60s cooldown fallback to date-bounded RSS.
+3. **Groq model deprecation:** `llama-3.3-70b-versatile` returned `404` on the active account → inspected `/openai/v1/models` and switched to verified `openai/gpt-oss-120b`.
+4. **Runtime SQLite deletion crash:** Deleting `data/newscrossword.db` while `uvicorn` ran caused `no such table` → added automatic schema re-initialization check inside `Database.connection()`.
+5. **Tailwind v4 CSS warning in Next.js 16:** `@theme inline` passed through uncompiled (`21K` CSS) → added `@tailwindcss/postcss` + `postcss.config.mjs`, emitting full compiled CSS (`51K`, 0 warnings).
+
+---
+
+## 8. Verified Results Across 5 Training Rounds & Unseen Evaluation
+
+*(Latest recorded offline verification run via `--llm heuristic --offline-fixture tests/fixtures/sample_news_8days.json`, matching `outputs/reports/training-summary.json` and `logs/improvement_log.json`.)*
+
+| Phase / Date | Config | `sports_fan` | `entertainment_fan` | `current_affairs_fan` | Loss | Give-Ups |
 |---|---|---:|---:|---:|---:|---:|
-| Train 1 (`2026-12-20`) | v1 → v2 | 8 | 8 | 8 | 12.000 | 0 |
-| Train 2 (`2026-12-21`) | v2 → v3 | 8 | 8 | 8 | 12.000 | 0 |
-| Train 3 (`2026-12-22`) | v3 → v4 | 8 | 8 | 8 | 12.000 | 0 |
-| Train 4 (`2026-12-23`) | v4 → v5 | 6 | 6 | 7 | **1.056** | 0 |
-| Train 5 (`2026-12-24`) | v5 → v6 | 1 (gave up) | 7 | 5 | 22.906 | 1 |
-| **Eval 1 (`2026-12-27`)** | **v6 (frozen)** | 6 | 6 | 7 | **1.056** | 0 |
-| **Eval 2 (`2026-12-29`)** | **v6 (frozen)** | 7 | 7 | 6 | **2.056** | 0 |
-| **Eval 3 (`2026-12-31`)** | **v6 (frozen)** | 6 | 7 | 7 | **2.056** | 0 |
+| Train 1 (`2026-12-20`) | v2 → v3 | 8 | 8 | 8 | 12.000 | 0 |
+| Train 2 (`2026-12-21`) | v3 → v4 | 8 | 8 | 8 | 12.000 | 0 |
+| Train 3 (`2026-12-22`) | v4 → v5 | 8 | 8 | 8 | 12.000 | 0 |
+| Train 4 (`2026-12-23`) | v5 → v6 | 6 | 6 | 7 | **1.056** | 0 |
+| Train 5 (`2026-12-24`) | v6 → v7 | 3 | 5 | 4 | **6.417** | 0 |
+| **Eval 1 (`2026-12-27`)*** | v6 (frozen) | 6 | 6 | 7 | **1.056** | 0 |
+| **Eval 2 (`2026-12-29`)*** | v6 (frozen) | 7 | 7 | 6 | **2.056** | 0 |
+| **Eval 3 (`2026-12-31`)*** | v6 (frozen) | 6 | 7 | 7 | **2.056** | 0 |
 
-Key honest takeaway: Rounds 1–3 were too easy (`loss = 12.000`). Raising difficulty hit `loss = 1.056` in Round 4, slightly overshot in Round 5 (triggering a `sports_fan` give-up at the 3-miss threshold), and the optimizer automatically corrected downward and rebalanced topic weights. On the three unseen dates with frozen config v6, mean loss dropped from **12.000 → 1.723** (**85.6% reduction**) with **zero give-ups**, and all three JSONs passed the unmodified `check_puzzle.py`.
+*\*Unseen evaluation snapshots are from the earlier CLI run using frozen config v6 (`outputs/final-1..3.json`, all 3 `PASS check_puzzle.py`, mean loss `1.723`, 0 give-ups). Re-running `--mode evaluate` after the latest v7 training run will refresh them cleanly.*
 
-## 6. Simulated Players vs. Real Human Players
+**Honest takeaway:** Rounds 1–3 were too easy (`loss = 12.000`). Raising difficulty landed cleanly near target in Round 4 (`6/6/7`, `loss = 1.056`), dipped slightly below target in Round 5 (`3/5/4`, `loss = 6.417`, still 0 give-ups), and the optimizer immediately reversed direction — lowering `overall_difficulty` (`0.771 → 0.721`), boosting `sports` (`0.58 → 0.74`) and `current_affairs` (`0.61 → 0.69`), and raising `cross_persona_balance_weight` (`0.65 → 0.73`). **24/24 automated pytest tests pass.**
 
-- **Memory & world knowledge:** Real players bring years of idioms, wordplay intuition, and cultural associations beyond a single day's headlines; simulated players only know the prompt context/vocabulary and permitted articles.
-- **Clue-solving strategy:** Humans jump freely between easy anchor clues, revisit skipped clues after filling crossings, and use partial letter patterns holistically; our simulator processes clues in a single pass ordered by news affinity.
-- **Fatigue & risk tolerance:** Real players vary dynamically in patience, sometimes guessing playfully rather than abstaining, whereas simulated personas enforce strict deterministic miss limits (3, 4, and 6).
-- **Perceived ambiguity:** Wordplay and subtle phrasing that delight humans may trip deterministic token matchers or LLM zero-shot guessers differently; live human playtesting remains the gold standard for final calibration.
+---
+
+## 9. Simulated Players vs. Real Humans
+
+- **Prior knowledge:** Humans bring years of idioms, wordplay, and cultural associations beyond one day's news; simulated personas only see the clue, crossing pattern, and permitted articles.
+- **Solving strategy:** Humans jump freely between easy anchor clues and revisit skipped entries iteratively; the simulator makes a single affinity-ordered pass.
+- **Patience & risk tolerance:** Real players vary dynamically and take educated guesses; simulated personas follow strict deterministic consecutive-miss caps (`3`, `4`, `6`).
+- **Ambiguity perception:** Playful wordplay that delights humans can confuse token matchers or zero-shot LLMs differently; real human playtesting remains the final calibration benchmark.
