@@ -277,30 +277,46 @@ Keys live exclusively in `.env` (gitignored). Never expose API keys in frontend 
 
 ---
 
-## 8. Self-Improvement & Optimization Math
+## 8. Self-Improvement & Optimization Logic
 
-Target performance: **5–6 solved words out of 8** for every persona.
+Target performance: **5 to 6 solved words out of 8** for every persona.
 
-For each persona with solved count $s_p$:
+**Step 1 — Penalty per persona (plain English):**
 
-$$
-L_p = \begin{cases}
-1.25 \cdot (5 - s_p)^2 + 0.35 \cdot \mathbb{I}[\text{gave\_up}] & \text{if } s_p < 5 \\
-0 & \text{if } 5 \le s_p \le 6 \\
-(s_p - 6)^2 & \text{if } s_p > 6
-\end{cases}
-$$
+```text
+If solved is 5 or 6:
+    penalty = 0                         (target zone — perfect)
 
-Combined multi-objective loss:
+If solved is LESS than 5 (too hard):
+    shortfall = 5 - solved
+    penalty   = 1.25 * shortfall * shortfall
+    if gave_up:
+        penalty = penalty + 0.35        (extra penalty for giving up)
 
-$$
-L = \sum_{p} L_p + 0.25 \cdot \operatorname{Var}(\{s_p\})
-$$
+If solved is MORE than 6 (too easy):
+    excess  = solved - 6
+    penalty = 1.0 * excess * excess
+```
+
+**Step 2 — Combined loss across all 3 personas:**
+
+```text
+variance   = average of (persona_solved - mean_solved)^2
+Total Loss = (sports_penalty + entertainment_penalty + current_affairs_penalty)
+             + (0.25 * variance)
+```
+
+Example from real **Round 4** (`sports=6, entertainment=6, current_affairs=7`):
+- Penalties: `0.00 + 0.00 + 1.00 = 1.00`
+- Variance penalty: `0.25 * 0.222 = 0.056`
+- **Total Loss = `1.056`**
 
 Why this matters:
 - **Asymmetric penalty (`1.25` vs `1.0`)** guards harder against frustrating give-ups than slightly easy puzzles.
-- **Variance penalty (`0.25`)** balances all three personas instead of letting one persona score 8/8 while another stalls at 2/8.
-- **Bounded updates** smoothly adjust `overall_difficulty`, `clue_complexity`, `answer_familiarity`, `clue_hint_directness`, `news_relevance_threshold`, per-topic weights, word-length preferences, `cross_persona_balance_weight`, and `max_words_per_topic` (decaying learning rate once all personas hit `[5, 6]`).
+- **Variance penalty (`0.25`)** balances all three personas instead of letting one score `8/8` while another stalls at `2/8`.
+- **Bounded updates** smoothly adjust `overall_difficulty`, `clue_complexity`, `answer_familiarity`, `clue_hint_directness`, `news_relevance_threshold`, per-topic weights, word-length preferences, `cross_persona_balance_weight`, and `max_words_per_topic` (decaying learning rate once all personas hit `5–6`).
+
+See [docs/ASSIGNMENT_EXPLANATION.md](docs/ASSIGNMENT_EXPLANATION.md#6-learning-mechanism-how-the-creator-improves-automatically) for the full penalty lookup table and worked examples.
 
 ---
 

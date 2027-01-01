@@ -76,15 +76,89 @@ flowchart LR
 
 ---
 
-## 6. Learning Mechanism (Target: 5–6 Solved / Persona)
+## 6. Learning Mechanism (How the Creator Improves Automatically)
 
-After each training round, the engine computes:
-- **Below 5 solved:** $L_p = 1.25 \cdot (5 - s_p)^2 + 0.35 \cdot \mathbb{I}[\text{gave\_up}]$ *(stronger penalty against frustration/give-ups)*
-- **5 to 6 solved:** $L_p = 0$ *(sweet spot — zero difficulty penalty)*
-- **Above 6 solved:** $L_p = (s_p - 6)^2$ *(penalizes excessive ease)*
-- **Combined objective:** $L = \sum_p L_p + 0.25 \cdot \operatorname{Var}(\{s_p\})$
+The goal after every training round is simple: **get all three personas to solve 5 or 6 words out of 8** (not too hard, not too easy, and fair across personas).
 
-`StrategyOptimizer` applies bounded updates to `overall_difficulty`, `clue_complexity`, `answer_familiarity`, `clue_hint_directness`, `news_relevance_threshold`, per-topic weights, word-length bounds, `cross_persona_balance_weight`, and `max_words_per_topic`. Every change, before/after snapshot, and data-grounded reason is logged immediately to `logs/improvement_log.json` and SQLite. During `--mode evaluate`, config updates are **blocked** and overlapping training dates raise an anti-leakage error.
+```mermaid
+flowchart LR
+    A["1. Simulate 3 Personas<br/>(Sports, Entertainment, Current Affairs)"] --> B["2. Compute Loss Score<br/>(Penalty if solved < 5 or > 6)"]
+    B --> C["3. Diagnose Problem<br/>(Too easy? Too hard? Unbalanced?)"]
+    C --> D["4. Bounded Parameter Update<br/>(Small safe steps, never jumps wildly)"]
+    D --> E["5. Save New Config Version<br/>(SQLite + logs/improvement_log.json)"]
+    E -.->|"Used in next round"| A
+```
+
+### Step 1: Penalty Score per Persona (Target = 5 to 6 solved words)
+
+Instead of hard-to-read math notation, here is the exact rule in plain English:
+
+```text
+If a persona solves 5 or 6 words:
+    Penalty = 0                              (perfect zone — no change needed)
+
+If a persona solves LESS than 5 words (too hard):
+    shortfall = 5 - words_solved
+    Penalty   = 1.25 * (shortfall * shortfall)
+    If the persona also gave up:
+        Penalty = Penalty + 0.35             (extra penalty for frustration)
+
+If a persona solves MORE than 6 words (too easy):
+    excess  = words_solved - 6
+    Penalty = 1.0 * (excess * excess)
+```
+
+**Quick lookup table:**
+
+| Words Solved | Status | Penalty (no give-up) | Penalty (with give-up) |
+|---:|---|---:|---:|
+| 8 / 8 | Too easy | `4.00` | — |
+| 7 / 8 | Slightly easy | `1.00` | — |
+| **6 / 8** | **Target zone** | **`0.00`** | — |
+| **5 / 8** | **Target zone** | **`0.00`** | — |
+| 4 / 8 | Slightly hard | `1.25` | `1.60` |
+| 3 / 8 | Too hard | `5.00` | `5.35` |
+| 2 / 8 | Way too hard | `11.25` | `11.60` |
+| 1 / 8 | Way too hard | `20.00` | `20.35` |
+
+### Step 2: Total Combined Loss (Balances All 3 Personas)
+
+```text
+average_score = (sports_solved + entertainment_solved + current_affairs_solved) / 3
+
+variance = average of (each_persona_score - average_score)^2
+
+Total Loss = (Sports Penalty + Entertainment Penalty + Current Affairs Penalty)
+             + (0.25 * variance)
+```
+
+*Why add `0.25 * variance`?* So the system cannot "cheat" by making one persona solve `8/8` and another solve `2/8` just to keep the average near `5`.
+
+### Worked Example (Real Numbers From Round 4 & Round 5)
+
+- **Round 4 (`sports=6, entertainment=6, current_affairs=7`):**
+  - Penalties: `0.00 + 0.00 + 1.00 = 1.00`
+  - Variance: `0.222` → `0.25 * 0.222 = 0.056`
+  - **Total Loss = `1.056`** *(almost ideal — only nudges difficulty up slightly: `0.758 → 0.771`)*
+- **Round 5 (`sports=3, entertainment=5, current_affairs=4`, zero give-ups):**
+  - Penalties: `5.00 + 0.00 + 1.25 = 6.25`
+  - Variance: `0.667` → `0.25 * 0.667 = 0.167`
+  - **Total Loss = `6.417`** *(too hard — automatically lowers difficulty `0.771 → 0.721`, boosts `sports` and `current_affairs` topic weights, and increases balance weight `0.65 → 0.73`)*
+
+### Step 3: How Parameters Are Updated (Bounded, Automatic Steps)
+
+After calculating the loss, `FeedbackAnalyzer` measures whether the round was overall **too easy** (positive error) or **too hard** (negative error) and `StrategyOptimizer` applies **small, clamped updates** (multiplied by `learning_rate = 0.18` so parameters never swing wildly):
+
+| What Happened? | How the Creator Adapts Automatically |
+|---|---|
+| Personas solved **> 6** (too easy) | Raises `overall_difficulty` & `clue_complexity`; lowers `clue_hint_directness` & `answer_familiarity` |
+| Personas solved **< 5** (too hard) | Lowers `overall_difficulty` & `clue_complexity`; raises `clue_hint_directness`, `answer_familiarity`, and `news_relevance_threshold` |
+| **One specific persona** struggled or breezed through | Adjusts **only that persona's topic weight** (`sports`, `entertainment`, or `current_affairs`) |
+| **Score spread >= 2** across personas | Increases `cross_persona_balance_weight` (and caps `max_words_per_topic` if spread >= 4) |
+| **All 3 personas hit 5–6** | Reduces `learning_rate` (×0.85) to stabilize and lock in good settings |
+
+- Every update is saved immediately to **SQLite** and **`logs/improvement_log.json`** (before config, after config, exact deltas, and plain-English reason).
+- During **`--mode evaluate`**, the optimizer is **completely disabled** — the learned config stays frozen and overlapping training dates are blocked.
 
 ---
 
