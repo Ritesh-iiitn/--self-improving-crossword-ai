@@ -15,6 +15,7 @@ from app.core.state import RoundWorkflowState
 from app.crossword.grid_validator import validate_puzzle_export
 from app.evaluation.performance_analyzer import PerformanceAnalyzer
 from app.learning.config_manager import ConfigManager
+from app.learning.improvement_logger import append_improvement_log_entry
 from app.learning.strategy_optimizer import StrategyOptimizer
 from app.news.article_extractor import ArticleExtractor
 from app.news.news_classifier import NewsClassifier
@@ -207,6 +208,12 @@ class NewsCrosswordOrchestrator:
         )
         persisted_record = record.model_copy(update={"new_config": saved})
         self.repository.save_optimization_record(persisted_record)
+        # Persist immediately after each training round (never called in evaluate mode).
+        append_improvement_log_entry(
+            report=report,
+            record=persisted_record,
+            log_path=self.settings.log_dir / "improvement_log.json",
+        )
         return {"updated_config": saved, "optimization_record": persisted_record}
 
     def _node_export_artifacts(self, state: RoundWorkflowState) -> dict:

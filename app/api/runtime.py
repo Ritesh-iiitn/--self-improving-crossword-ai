@@ -18,6 +18,7 @@ from app.core.config import AppSettings, get_settings
 from app.crossword.grid_validator import validate_puzzle_export
 from app.evaluation.performance_analyzer import PerformanceAnalyzer
 from app.learning.config_manager import ConfigManager
+from app.learning.improvement_logger import append_improvement_log_entry
 from app.learning.strategy_optimizer import StrategyOptimizer
 from app.news.answer_extractor import CandidateAnswerExtractor
 from app.news.article_extractor import ArticleExtractor
@@ -859,6 +860,11 @@ class DashboardRuntime:
             self.repository.save_optimization_record(opt_record)
             self.repository.save_training_round(report, puzzle_export)
             export_json_artifact(opt_record, reports_dir / f"{puzzle_id}-optimization.json")
+            append_improvement_log_entry(
+                report=report,
+                record=opt_record,
+                log_path=self.settings.log_dir / "improvement_log.json",
+            )
             self._stage_complete(
                 "optimizer",
                 t0,
