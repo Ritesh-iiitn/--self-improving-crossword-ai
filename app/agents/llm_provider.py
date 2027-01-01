@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -7,6 +8,7 @@ from abc import ABC, abstractmethod
 from collections import Counter
 from typing import Literal, Optional
 
+import requests
 from pydantic import BaseModel, Field
 
 from app.agents.prompts import (
@@ -497,22 +499,217 @@ class HeuristicLLMProvider(BaseLLMProvider):
         )
 
 
+class GroqLLMProvider(BaseLLMProvider):
+    """Groq OpenAI-compatible API provider with strict JSON validation, retries, and fallback."""
+
+    provider_name = "groq"
+    endpoint_url = "https://api.groq.com/openai/v1/chat/completions"
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "openai/gpt-oss-120b",
+        temperature: float = 0.4,
+        max_retries: int = 3,
+        timeout_seconds: int = 45,
+    ) -> None:
+        self.api_key = api_key
+        self.model = model
+        self.temperature = temperature
+        self.max_retries = max_retries
+        self.timeout_seconds = timeout_seconds
+        self._fallback = HeuristicLLMProvider()
+        self._session = requests.Session()
+        self._session.headers.update(
+            {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
+        )
+
+    def _call_structured(self, prompt: str, schema: type[BaseModel], temperature: float | None = None) -> BaseModel:
+        schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+        system_msg = (
+            "You are a precise structured JSON assistant. "
+            "Respond ONLY with valid JSON conforming strictly to this JSON schema:\n"
+            f"{schema_json}"
+        )
+        payload = {
+            "model": self.model,
+            "temperature": self.temperature if temperature is None else temperature,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system_msg},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        last_exc: Optional[Exception] = None
+        for attempt in range(self.max_retries):
+            try:
+                resp = self._session.post(self.endpoint_url, json=payload, timeout=self.timeout_seconds)
+                if resp.status_code == 429:
+                    wait = 2.5 * (attempt + 1)
+                    logger.warning("Groq rate-limited (429); backing off %.1fs (attempt %d/%d)", wait, attempt + 1, self.max_retries)
+                    time.sleep(wait)
+                    continue
+                if resp.status_code >= 400:
+                    raise RuntimeError(f"Groq HTTP {resp.status_code}: {resp.text[:300]}")
+                data = resp.json()
+                content = data["choices"][0]["message"]["content"]
+                return schema.model_validate_json(content)
+            except Exception as exc:
+                last_exc = exc
+                wait = 1.5 * (attempt + 1)
+                logger.warning("Groq API call failed (attempt %d/%d): %s", attempt + 1, self.max_retries, exc)
+                if attempt < self.max_retries - 1:
+                    time.sleep(wait)
+        raise RuntimeError(f"Groq call failed after {self.max_retries} attempts: {last_exc}")
+
+    def generate_candidate_clues(self, candidate: CandidateAnswer, config: CreatorConfig) -> list[CandidateClue]:
+        prompt = build_clue_generation_prompt(candidate, config)
+        try:
+            batch = self._call_structured(prompt, ClueDraftBatch, temperature=self.temperature)
+            clues = [
+                CandidateClue(
+                    text=item.text.strip().rstrip("."),
+                    style=item.style,
+                    difficulty=item.estimated_difficulty,
+                )
+                for item in batch.clues  # type: ignore[attr-defined]
+            ]
+            clues.extend(self._fallback.generate_candidate_clues(candidate, config)[:1])
+            return clues
+        except Exception as exc:
+            logger.warning("Falling back to heuristic clue drafts for %s: %s", candidate.answer, exc)
+            return self._fallback.generate_candidate_clues(candidate, config)
+
+    def evaluate_clues_semantic(
+        self,
+        answer: str,
+        headline: str,
+        context: str,
+        clues: list[CandidateClue],
+        target_difficulty: float,
+    ) -> list[CandidateClue]:
+        if len(clues) <= 1:
+            return clues
+        prompt = build_clue_evaluation_prompt(
+            answer=answer,
+            headline=headline,
+            context=context,
+            clues=[c.text for c in clues],
+            target_difficulty=target_difficulty,
+        )
+        try:
+            batch = self._call_structured(prompt, ClueEvalBatch, temperature=0.1)
+            eval_map = {item.index: item for item in batch.evaluations}  # type: ignore[attr-defined]
+            updated: list[CandidateClue] = []
+            for idx, clue in enumerate(clues, start=1):
+                ev = eval_map.get(idx)
+                if ev is None:
+                    updated.append(clue)
+                    continue
+                updated.append(
+                    clue.model_copy(
+                        update={
+                            "factual_score": ev.factual_score,
+                            "ambiguity_score": ev.ambiguity_score,
+                            "readability_score": ev.readability_score,
+                            "news_relevance_score": ev.news_relevance_score,
+                            "difficulty": ev.estimated_difficulty,
+                        }
+                    )
+                )
+            return updated
+        except Exception as exc:
+            logger.debug("Skipping Groq semantic clue evaluation: %s", exc)
+            return clues
+
+    def generate_player_guess(
+        self,
+        persona_name: str,
+        persona_description: str,
+        clue: PlayerClueView,
+        accessible_news: list[PersonaNewsItem],
+        miss_streak: int,
+        miss_limit: int,
+    ) -> GuessDecision:
+        prompt = build_player_guess_prompt(
+            persona_name=persona_name,
+            persona_description=persona_description,
+            clue=clue,
+            accessible_news=accessible_news,
+            miss_streak=miss_streak,
+            miss_limit=miss_limit,
+        )
+        try:
+            decision = self._call_structured(prompt, GuessDecision, temperature=0.2)
+            guess = re.sub(r"[^A-Z]", "", decision.guess.upper())  # type: ignore[attr-defined]
+            if guess and len(guess) != clue.length:
+                guess = ""
+            return GuessDecision(
+                word_id=clue.id,
+                guess=guess,
+                confidence=float(decision.confidence),  # type: ignore[attr-defined]
+                reasoning=str(decision.reasoning),  # type: ignore[attr-defined]
+                used_full_article=any(item.access_level == "full" for item in accessible_news),
+            )
+        except Exception as exc:
+            logger.warning("Groq player guess failed for %s (%s); using heuristic fallback: %s", persona_name, clue.id, exc)
+            return self._fallback.generate_player_guess(
+                persona_name, persona_description, clue, accessible_news, miss_streak, miss_limit
+            )
+
+    def classify_topic(self, title: str, summary: str) -> Optional[DetailedTopic]:
+        try:
+            out = self._call_structured(build_topic_classification_prompt(title, summary), TopicClassificationOutput, temperature=0.0)
+            return DetailedTopic(out.topic)  # type: ignore[attr-defined]
+        except Exception:
+            return None
+
+
 def build_llm_provider(
     provider_name: str,
     gemini_api_key: str = "",
     gemini_model: str = "gemini-2.5-flash",
+    groq_api_key: str = "",
+    groq_model: str = "openai/gpt-oss-120b",
     temperature: float = 0.4,
     max_retries: int = 3,
+    timeout_seconds: int = 45,
 ) -> BaseLLMProvider:
     choice = (provider_name or "gemini").strip().lower()
-    if choice == "gemini" and gemini_api_key and gemini_api_key != "your_gemini_api_key_here":
-        logger.info("Using GeminiLLMProvider (%s)", gemini_model)
-        return GeminiLLMProvider(
-            api_key=gemini_api_key,
-            model=gemini_model,
-            temperature=temperature,
-            max_retries=max_retries,
-        )
+    if choice == "groq":
+        if groq_api_key and groq_api_key != "your_groq_api_key_here":
+            logger.info("Using GroqLLMProvider (%s)", groq_model)
+            return GroqLLMProvider(
+                api_key=groq_api_key,
+                model=groq_model,
+                temperature=temperature,
+                max_retries=max_retries,
+                timeout_seconds=timeout_seconds,
+            )
+        logger.warning("GROQ_API_KEY not configured; falling back to HeuristicLLMProvider.")
+        return HeuristicLLMProvider()
+
     if choice == "gemini":
-        logger.warning("GEMINI_API_KEY not configured; using HeuristicLLMProvider for offline execution.")
+        if gemini_api_key and gemini_api_key != "your_gemini_api_key_here":
+            logger.info("Using GeminiLLMProvider (%s)", gemini_model)
+            return GeminiLLMProvider(
+                api_key=gemini_api_key,
+                model=gemini_model,
+                temperature=temperature,
+                max_retries=max_retries,
+            )
+        # Auto-select Groq if configured and Gemini key is missing.
+        if groq_api_key and groq_api_key != "your_groq_api_key_here":
+            logger.info("GEMINI_API_KEY not set; using GroqLLMProvider (%s)", groq_model)
+            return GroqLLMProvider(
+                api_key=groq_api_key,
+                model=groq_model,
+                temperature=temperature,
+                max_retries=max_retries,
+                timeout_seconds=timeout_seconds,
+            )
+        logger.warning("No LLM API key configured; using HeuristicLLMProvider for offline execution.")
     return HeuristicLLMProvider()

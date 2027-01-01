@@ -49,8 +49,11 @@ class NewsCrosswordOrchestrator:
             provider_name=settings.llm_provider,
             gemini_api_key=settings.gemini_api_key,
             gemini_model=settings.gemini_model,
+            groq_api_key=settings.groq_api_key,
+            groq_model=settings.groq_model,
             temperature=settings.llm_temperature,
             max_retries=settings.llm_max_retries,
+            timeout_seconds=settings.llm_timeout_seconds,
         )
         self.news_fetcher = HistoricalNewsFetcher(
             cache_dir=settings.news_cache_dir,
@@ -123,7 +126,7 @@ class NewsCrosswordOrchestrator:
         extracted = self.article_extractor.extract_batch(state["raw_articles"], skip_network=skip_net)
         classified = self.news_classifier.classify_batch(
             extracted,
-            llm_provider=(self.llm if self.llm.provider_name == "gemini" else None),
+            llm_provider=(self.llm if self.llm.provider_name in {"gemini", "groq"} else None),
         )
         return {"processed_articles": classified}
 

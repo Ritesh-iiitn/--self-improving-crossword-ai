@@ -34,9 +34,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--llm",
-        choices=["gemini", "heuristic"],
+        choices=["gemini", "groq", "heuristic"],
         default="",
-        help="Override LLM provider ('gemini' or offline 'heuristic').",
+        help="Override LLM provider ('gemini', 'groq', or offline 'heuristic').",
     )
     parser.add_argument(
         "--offline-fixture",
@@ -63,8 +63,11 @@ def main(argv: list[str] | None = None) -> int:
         provider_name=provider_name,
         gemini_api_key=settings.gemini_api_key,
         gemini_model=settings.gemini_model,
+        groq_api_key=settings.groq_api_key,
+        groq_model=settings.groq_model,
         temperature=settings.llm_temperature,
         max_retries=settings.llm_max_retries,
+        timeout_seconds=settings.llm_timeout_seconds,
     )
     db_path = Path(args.db_path) if args.db_path else settings.database_path
     orchestrator = NewsCrosswordOrchestrator(settings=settings, llm_provider=llm, db_path=db_path)
